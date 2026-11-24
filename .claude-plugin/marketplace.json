@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "watch-video",
+  "description": "Let your AI agent watch videos.",
+  "owner": { "name": "Ogundipe Peter Temiloluwa", "url": "https://github.com/mb1720827-ui" },
+  "plugins": [
+    {
+      "name": "watch-video",
+      "description": "Captions or transcript plus timestamped frames, so the agent can summarise, explain and extract code from any video link.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}
