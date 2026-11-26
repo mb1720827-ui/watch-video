@@ -71,6 +71,30 @@ export function looksLikeVideo(info) {
   return Number(info.duration) > 0 || (info.formats ?? []).some((f) => Boolean(f.vcodec) && f.vcodec !== "none");
 }
 
+/**
+ * The one caption track to download for `lang`, from yt-dlp's metadata, or null if there is none.
+ * Uploaded captions beat automatic ones. On YouTube, "en-orig" is the original automatic captions and "en" is a
+ * translated copy that YouTube rate-limits (HTTP 429), so the original comes first. One track also means one request.
+ */
+export function pickSubtitles(info, lang) {
+  const codes = lang === "en" ? ["en", "eng"] : [lang]; // some sites name English "eng"
+  const inLang = (tracks) => {
+    const names = Object.keys(tracks ?? {});
+    for (const code of codes) {
+      const hit = names.includes(code) ? code : names.find((n) => n.startsWith(`${code}-`) && n !== `${code}-orig`);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const auto = info?.automatic_captions ?? {};
+  if (inLang(info?.subtitles)) return inLang(info.subtitles);
+  if (`${lang}-orig` in auto) return `${lang}-orig`;
+  return inLang(auto);
+}
+
+/** An exact --sub-langs pattern for one track name (yt-dlp reads the value as a regex). */
+export const subLangPattern = (name) => `^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`;
+
 /** A short, filesystem-safe folder name for a video. */
 export const slug = (text) =>
   String(text ?? "video")

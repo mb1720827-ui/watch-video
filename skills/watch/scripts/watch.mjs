@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { promisify, parseArgs } from "node:util";
-import { explainYtDlpError, formatTime, frameInterval, looksLikeVideo, parseVtt, pickFrames, slug, transcriptText } from "./lib.mjs";
+import { explainYtDlpError, formatTime, frameInterval, looksLikeVideo, parseVtt, pickFrames, pickSubtitles, slug, subLangPattern, transcriptText } from "./lib.mjs";
 
 const run = promisify(execFile);
 const MB = 1024 * 1024;
@@ -65,16 +65,27 @@ async function main() {
 
   let video = isFile ? resolve(target) : null;
   if (!isFile) {
-    const lang = opts.lang;
-    try {
-      await run(
+    // One caption track, chosen from the metadata (see pickSubtitles), instead of every match for the language.
+    const track = pickSubtitles(info, opts.lang);
+    const subArgs = track ? ["--write-subs", "--write-auto-subs", "--sub-langs", subLangPattern(track), "--sub-format", "vtt"] : [];
+    const download = (withSubs) =>
+      run(
         "yt-dlp",
-        ["--no-warnings", "--no-playlist", ...cookieArgs, "--write-subs", "--write-auto-subs", "--sub-langs", `${lang}.*,${lang},eng.*`, "--sub-format", "vtt",
+        ["--no-warnings", "--no-playlist", ...cookieArgs, ...(withSubs ? subArgs : []),
           "--max-filesize", "1G", "-f", "b[height<=720]/bv*[height<=720]+ba/b", "--merge-output-format", "mp4", "-o", join(dir, "video.%(ext)s"), target],
         { timeout: 15 * 60_000, maxBuffer: 16 * MB },
       );
+    try {
+      await download(true);
     } catch (err) {
-      fail(explainYtDlpError(err.stderr ?? err.message));
+      const stderr = String(err.stderr ?? err.message);
+      // Captions failing (YouTube answers HTTP 429 to caption requests at times) shouldn't stop the frames.
+      if (!track || !/subtitle/i.test(stderr)) fail(explainYtDlpError(stderr));
+      try {
+        await download(false);
+      } catch (retryErr) {
+        fail(explainYtDlpError(retryErr.stderr ?? retryErr.message));
+      }
     }
     const file = readdirSync(dir).find((f) => /^video\.(mp4|webm|mkv|mov)$/.test(f));
     video = file ? join(dir, file) : null;

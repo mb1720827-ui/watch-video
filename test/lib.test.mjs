@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { explainYtDlpError, formatTime, frameInterval, looksLikeVideo, parseVtt, pickFrames, slug, transcriptText } from "../skills/watch/scripts/lib.mjs";
+import { explainYtDlpError, formatTime, frameInterval, looksLikeVideo, parseVtt, pickFrames, pickSubtitles, slug, subLangPattern, transcriptText } from "../skills/watch/scripts/lib.mjs";
 
 test("parses captions: timings, tags, entities and repeated auto-caption lines", () => {
   const vtt = [
@@ -63,4 +63,27 @@ test("explains yt-dlp errors in plain words", () => {
 test("makes safe folder names", () => {
   assert.equal(slug("Why queues matter! (Part 2)"), "why-queues-matter-part-2");
   assert.equal(slug(""), "video");
+});
+
+test("picks one caption track, preferring the original over YouTube's auto-translated copy", () => {
+  // YouTube lists "en-orig" (the original captions) and "en" (a translated copy it rate-limits with HTTP 429).
+  const youtube = { subtitles: {}, automatic_captions: { "en-orig": [{}], en: [{}], fr: [{}] } };
+  assert.equal(pickSubtitles(youtube, "en"), "en-orig");
+  // Captions the creator uploaded beat automatic ones, exact language first.
+  assert.equal(pickSubtitles({ subtitles: { "en-GB": [{}], en: [{}] }, automatic_captions: { "en-orig": [{}] } }, "en"), "en");
+  assert.equal(pickSubtitles({ subtitles: { "en-US": [{}] }, automatic_captions: {} }, "en"), "en-US");
+  // Other sites have no "-orig" track.
+  assert.equal(pickSubtitles({ automatic_captions: { en: [{}] } }, "en"), "en");
+  assert.equal(pickSubtitles({ subtitles: { fr: [{}] }, automatic_captions: { "fr-orig": [{}], en: [{}] } }, "fr"), "fr");
+  // Some sites name English "eng".
+  assert.equal(pickSubtitles({ subtitles: { eng: [{}] }, automatic_captions: {} }, "en"), "eng");
+  // No captions in that language: let speech-to-text or the frames do the work.
+  assert.equal(pickSubtitles({ subtitles: { de: [{}] }, automatic_captions: {} }, "en"), null);
+  assert.equal(pickSubtitles({}, "en"), null);
+});
+
+test("turns a caption track name into an exact --sub-langs pattern", () => {
+  assert.equal(subLangPattern("en-orig"), "^en-orig$");
+  assert.equal(subLangPattern("zh-Hans"), "^zh-Hans$");
+  assert.equal(subLangPattern("a.b+c"), String.raw`^a\.b\+c$`);
 });

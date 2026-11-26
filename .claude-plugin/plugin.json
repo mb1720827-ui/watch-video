@@ -1,7 +1,7 @@
 {
   "name": "watch-video",
   "description": "Lets your AI agent watch videos: paste a TikTok, YouTube, Instagram or X link (or use /watch) and it reads the captions and looks at timestamped frames.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": { "name": "Ogundipe Peter Temiloluwa", "url": "https://github.com/mb1720827-ui" },
   "homepage": "https://github.com/mb1720827-ui/watch-video",
   "repository": "https://github.com/mb1720827-ui/watch-video",

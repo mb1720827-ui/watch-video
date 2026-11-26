@@ -1,6 +1,6 @@
 {
   "name": "watch-video",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Let AI agents watch videos: captions or transcript plus timestamped frames from TikTok, YouTube, Instagram, X and more.",
   "type": "module",
   "bin": { "watch-video": "./skills/watch/scripts/watch.mjs" },
